@@ -1,0 +1,193 @@
+# GeoEconomy configuration. Messages live in messages.yml.
+# There is no built-in currency: every currency is created by a player. Money amounts here are in whole
+# units of whichever currency they apply to (the two decimals are cents).
+
+currencies:
+  # A new currency's supply is fixed forever, and the founder must type it: /currency create <name> <symbol> <supply>.
+  # It has to be between min-supply and max-supply. A small supply makes a currency hard to use: a bank can only pay out a
+  # small percentage a day (see safety.bank-vest-percent-per-day), so pools and shops need room to work with.
+  min-supply: 10000
+  max-supply: 1000000000
+  # The creator keeps this percentage of a new supply in their own wallet. The rest goes into the
+  # currency's bank, which only the creator controls and which grows from the trading fees paid in it.
+  creator-share-percent: 10
+  max-per-player: 3
+  symbols:
+    # A symbol is the short tag shown after amounts (12.50 GLD). Letters and digits are always allowed.
+    # With allow-special on, so are currency and other single-character signs: $ € £ ¥ ₿ ★ ♥ and the like.
+    # Spaces, invisible characters, combining marks and mixed alphabets are never allowed.
+    allow-special: true
+    max-length: 5
+    # Letters from other alphabets (Cyrillic, Greek, Chinese...). Off by default because some of them look
+    # exactly like Latin letters, which would let someone copy another currency's symbol.
+    allow-other-alphabets: false
+
+exchange:
+  # The trading fee a new currency starts with, charged when that currency is paid into a pool.
+  # Its issuer can change it at any time (/currency set <currency> fee <percent>) up to max-fee-percent.
+  fee-percent: 1.0
+  max-fee-percent: 5.0
+  # Of every fee, this much stays in the pool for the people who provided its liquidity (everyone with
+  # a stake in it, see /pool add). The rest goes into the bank of the currency paid in.
+  liquidity-fee-share-percent: 50
+  # The least either side of a new pool may hold, so nobody opens a pool too shallow to trade in.
+  min-pool-amount: 10
+
+pay:
+  min-amount: 0.01
+
+history:
+  # How often pool rates are recorded for the 24h change.
+  sample-minutes: 10
+
+vault:
+  # Plugins that only know classic Vault (one currency), like ExileBounty, can see ONE currency.
+  # Put its name here. Leave blank and Vault-only plugins can't use GeoEconomy.
+  # (Shops built into GeoEconomy don't need this: each shop has its own currency.)
+  currency: ""
+
+display:
+  # Optional: show "worth about" figures in this currency (e.g. in /balance and the menus).
+  # Only works for currencies connected to it by pools. Blank = don't show.
+  reference-currency: ""
+
+# Limits that stop an issuer from draining other people through the markets (a currency can be created for free,
+# so its issuer holds millions of units that cost nothing).
+# What it costs to found a currency. Prices are items taken from the founder's inventory. Set everything to 0 for free founding.
+founding:
+  item: DIAMOND
+  # Taken as a deposit, and given back once the currency is really in use: at least refund-min-holders players other than
+  # the issuer hold it, it has a market (if refund-requires-market), and it is refund-after-days old.
+  deposit: 8
+  refund-min-holders: 5
+  refund-requires-market: true
+  refund-after-days: 7
+  # Not returned. Price by the length of the symbol: short symbols are scarce. Lengths that aren't listed are free.
+  symbol-price:
+    1: 32
+    2: 16
+    3: 4
+  # Added when the symbol contains anything but letters and digits ($ € ★ ...).
+  special-symbol-extra: 8
+
+# What keeps a currency alive.
+upkeep:
+  # Each month this percentage of what the issuer controls (the bank first, then their wallet) is burned. 0 = off.
+  percent-per-month: 1.0
+  # A currency that nobody but its issuer holds and that has no market is removed after this many days (0 = never),
+  # and its deposit is not returned. The issuer is warned warn-days days before.
+  unused-days: 30
+  warn-days: 7
+
+safety:
+  # The bank pays out (to players, or into a pool) at most this percentage of the supply per day. Unused allowance
+  # builds up for bank-vest-burst-days days. 0 turns the limit off. Staff (/eco give) are not limited.
+  bank-vest-percent-per-day: 2.0
+  bank-vest-burst-days: 3
+  # An issuer who adds money to a pool of their own currency cannot take it out for this many days (0 = never locked).
+  issuer-pool-lock-days: 7
+  # A single trade may not move a pool's price by more than this percentage (0 = no limit). Bigger trades must be split.
+  max-price-impact-percent: 20
+  # Circuit breaker: if a pool's price moves by more than this percentage within this many minutes, trading in that pool is paused for
+  # halt-minutes (adding and removing liquidity still works). 0 turns it off.
+  circuit-breaker-move-percent: 50
+  circuit-breaker-window-minutes: 60
+  circuit-breaker-halt-minutes: 15
+  # Players get a warning (and /pool add asks for a confirmation) when the issuer still holds at least this
+  # percentage of a currency's supply: bank, wallet and pool stakes together (0 = never warn).
+  issuer-control-warning-percent: 50
+
+backups:
+  # Copies of the database in plugins/GeoEconomy/backups, made when the server starts and then every interval-hours; only
+  # the newest keep are kept. To restore one, stop the server and replace geoeconomy.db with the copy. /eco backup makes one now.
+  enabled: true
+  interval-hours: 6
+  keep: 10
+
+requests:
+  # /request <player> <amount> [currency] [note]: ask someone to pay you. Open requests run out after expire-hours.
+  enabled: true
+  expire-hours: 24
+  max-pending-per-player: 5
+
+cash:
+  # /currency withdraw <currency> <amount> turns money into a banknote item; right-clicking it turns it back into money for
+  # whoever holds it. A note is worth between these two amounts (in the currency's units).
+  enabled: true
+  # The smallest is 0.01; 0.10 keeps people from filling their inventory with tiny notes (each note is an item and a database row).
+  min-amount: 0.10
+  max-amount: 100000
+  # When true, banknotes and savings bonds can only be made and cashed at an ATM (a [ATM] sign on a barrel). The commands
+  # /currency withdraw, redeem and bond, and right-click cashing, are refused for players without geoeconomy.atm.bypass.
+  # Falls back to the commands if atms.enabled is false.
+  require-atm: true
+
+atms:
+  # An ATM is a sign on a barrel reading [ATM] (line 2 is the owner's fee, like 1%). Only players make them. The owner earns the
+  # fee on every withdrawal, savings bond bought and banknote exchanged there (deposits are free); the barrel is
+  # decoration and cannot be opened.
+  enabled: true
+  max-per-player: 5
+  max-fee-percent: 5.0
+  default-fee-percent: 0.0
+
+bonds:
+  # Savings bonds: /currency bond <currency> <amount> turns money into a bond that pays interest if it is cashed after `days` days.
+  # The issuer of a currency turns bonds on with /currency set <currency> bond <percent> (up to max-interest-percent); the
+  # interest is set aside from the currency's bank when the bond is bought, so it can always be paid.
+  enabled: true
+  days: 7
+  max-interest-percent: 5
+
+tolls:
+  # A toll sign next to a door, fence gate or trapdoor: [Toll] / 5 GLD / 3 (seconds, optional). Players pay with a banknote.
+  enabled: true
+  max-per-player: 10
+  max-open-seconds: 30
+
+tips:
+  # A tip jar: a sign on a chest reading [Tip] / 1 GLD (or just GLD, or "any") that takes banknotes. The chest is decoration.
+  enabled: true
+  max-per-player: 10
+
+shops:
+  enabled: true
+  max-per-player: 30
+  # Issuers may tax shop sales priced in their currency (/currency set <currency> tax <percent>) up to this much.
+  # The tax goes into the currency's bank; the customer still pays the listed price and the seller gets it less tax.
+  max-tax-percent: 10.0
+  # How customers pay at [Shop] and [Buy] signs.
+  #   notes  - banknotes only: hold a note and right-click the sign; the change comes back as a new note, and a [Buy] shop pays
+  #            sellers with a note made from the owner's wallet. Nothing reaches the public ledger. (Needs cash.enabled.)
+  #   wallet - straight from the wallet, as before.
+  #   both   - a customer holding a note pays with it, everyone else pays from the wallet.
+  # Barter shops never involve money.
+  payment: notes
+
+ledger:
+  # Every currency has a public ledger (/currency ledger <currency>). Its founding, bank payouts, pool
+  # changes and setting changes are always recorded; payments and trades are recorded when they are this
+  # percentage of the currency's supply or more.
+  big-move-percent: 1.0
+  # How many entries to keep per currency.
+  keep: 1000
+
+loans:
+  # Players lend to each other in any currency (/loan, or the Loans button in /economy). The lender picks the terms.
+  enabled: true
+  # The least that can be lent, in whole units of the currency.
+  min-amount: 1
+  # The most interest a lender may charge for a whole loan (a flat percentage of the amount, not per day).
+  max-interest-percent: 100
+  max-days: 90
+  # How many open offers + running loans one player may have as lender, and as borrower.
+  max-active-per-player: 10
+  # When a loan falls due, take what is owed from the borrower's wallet. If that isn't enough the loan is in
+  # default: the lender keeps any collateral, and without collateral the debt stays on record.
+  collect-on-due: true
+  check-interval-seconds: 60
+
+menu:
+  # The trade buttons pay away these percentages of what you hold (1-99, up to three);
+  # a 100% button is always added.
+  trade-percents: [10, 25, 50]
