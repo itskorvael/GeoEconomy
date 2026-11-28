@@ -222,4 +222,4 @@ Shared or transferable banks (co-issuers, handing a currency to someone else), p
 
 ## Licence
 
-All rights reserved. The source is public for reference only. See [LICENSE](LICENSE).
+All rights reserved. GeoEconomy is free to use: you can download it and run it on your own server, including one that takes donations. You can't redistribute it, publish modified versions or sell it. See [LICENSE](LICENSE) for the full terms.
